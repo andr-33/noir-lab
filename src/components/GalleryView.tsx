@@ -1,63 +1,54 @@
 import { useState } from 'react';
 import {
   ArrowRight,
+  Columns2,
   Download,
   Expand,
   Grid2x2,
   Grid3x3,
+  Image as ImageIcon,
   LayoutGrid,
   Trash2,
 } from 'lucide-react';
-import type { GalleryImage, StorageStats } from '../types/photo';
+import type { GalleryImage } from '../types/photo';
 import { formatBytes, formatTime } from '../types/photo';
+import { BeforeAfterSlider } from './BeforeAfterSlider';
 
 interface GalleryViewProps {
+  eventName: string;
   images: GalleryImage[];
-  storage: StorageStats | null;
   loading: boolean;
   error: string | null;
+  canCompare: boolean;
+  canDelete: boolean;
   onOpenStudio: () => void;
-  onOpenLightbox: (id: string) => void;
+  onOpenLightbox: (id: string, startCompare?: boolean) => void;
   onDeleteImage: (id: string) => Promise<void>;
-  onClearGallery: () => Promise<void>;
+  onDownloadPhoto: (id: string) => void;
   onRetry: () => void;
 }
 
 type GridColumns = 2 | 3 | 4;
 
-const PIPELINE_STEPS = [
-  {
-    index: '01',
-    title: 'Orientación y sombras',
-    detail: 'Corrige rotación EXIF y recupera detalle en zonas oscuras sin quemar luces altas.',
-  },
-  {
-    index: '02',
-    title: 'Mezcla B&N de piel',
-    detail: 'Pondera los canales RGB (0.34 R · 0.46 G · 0.20 B) para retratos limpios y naturales.',
-  },
-  {
-    index: '03',
-    title: 'Curva de película y grano',
-    detail: 'Aplica curva sigmoide con punto negro controlado y grano orgánico sobre medios tonos.',
-  },
-];
-
 export function GalleryView({
+  eventName,
   images,
-  storage,
   loading,
   error,
+  canCompare,
+  canDelete,
   onOpenStudio,
   onOpenLightbox,
   onDeleteImage,
-  onClearGallery,
+  onDownloadPhoto,
   onRetry,
 }: GalleryViewProps) {
   const [columns, setColumns] = useState<GridColumns>(3);
-  const [clearing, setClearing] = useState(false);
+  const [galleryMode, setGalleryMode] = useState<'bw' | 'compare'>('bw');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  const effectiveCompare = canCompare && galleryMode === 'compare';
 
   const gridClass =
     columns === 2
@@ -75,47 +66,69 @@ export function GalleryView({
     }
   };
 
-  const handleClear = async () => {
-    setClearing(true);
-    try {
-      await onClearGallery();
-    } finally {
-      setClearing(false);
-    }
-  };
-
   return (
-    <section className="max-w-[1360px] mx-auto px-6 sm:px-8 py-12 sm:py-16">
+    <section className="max-w-[1360px] mx-auto px-6 sm:px-8 py-10 sm:py-14">
       {/* Header Row */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-zinc-200">
         <div className="max-w-2xl">
+          <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#C81E1E]">
+            {eventName || 'Evento activo'}
+          </p>
           <h1
-            className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#111111]"
+            className="mt-1.5 text-3xl sm:text-4xl font-semibold tracking-tight text-[#111111]"
             style={{ textWrap: 'balance' }}
           >
-            Galería de revelados
+            Galería del evento
           </h1>
           <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-zinc-500">
             <span className="tabular-nums">
               {images.length === 1
-                ? '1 fotografía en memoria'
-                : `${images.length} fotografías en memoria`}
+                ? '1 fotografía disponible'
+                : `${images.length} fotografías disponibles`}
             </span>
-            {storage && storage.count > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono text-xs tabular-nums">
-                  {formatBytes(storage.usedBytes)} / {formatBytes(storage.maxBytes)} RAM
-                </span>
-              </>
-            )}
             <span aria-hidden="true">·</span>
-            <span>Almacenamiento temporal de sesión</span>
+            <span>Revelado analógico B&amp;N</span>
           </div>
         </div>
 
         {images.length > 0 && (
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            {/* Top Bar Mode Toggle: Guests see B&W only; Photographers/Admin keep B&N / Comparar */}
+            {canCompare && (
+              <div
+                role="group"
+                aria-label="Modo de visualización"
+                className="inline-flex items-center gap-0.5 p-1 bg-zinc-100 rounded-md border border-zinc-200/80"
+              >
+                <button
+                  type="button"
+                  onClick={() => setGalleryMode('bw')}
+                  aria-pressed={!effectiveCompare}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
+                    !effectiveCompare
+                      ? 'bg-white text-[#111111] shadow-xs'
+                      : 'text-zinc-500 hover:text-[#111111]'
+                  }`}
+                >
+                  <ImageIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  <span>B&amp;N</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGalleryMode('compare')}
+                  aria-pressed={effectiveCompare}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
+                    effectiveCompare
+                      ? 'bg-white text-[#111111] shadow-xs'
+                      : 'text-zinc-500 hover:text-[#111111]'
+                  }`}
+                >
+                  <Columns2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  <span>Comparar</span>
+                </button>
+              </div>
+            )}
+
             {/* Grid Density Segmented Control */}
             <div
               role="group"
@@ -162,15 +175,6 @@ export function GalleryView({
                 <LayoutGrid className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={handleClear}
-              disabled={clearing}
-              className="text-xs font-medium text-zinc-500 hover:text-[#C81E1E] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-            >
-              {clearing ? 'Vaciando...' : 'Vaciar sesión'}
-            </button>
           </div>
         )}
       </div>
@@ -198,7 +202,6 @@ export function GalleryView({
           {[0, 1, 2].map((slot) => (
             <div key={slot} className="space-y-3 animate-pulse">
               <div className="aspect-[4/3] bg-zinc-200/70 rounded-lg" />
-              <div className="h-4 w-2/5 bg-zinc-200/70 rounded" />
               <div className="h-3 w-1/3 bg-zinc-100 rounded" />
             </div>
           ))}
@@ -207,73 +210,64 @@ export function GalleryView({
 
       {/* Empty State */}
       {!loading && !error && images.length === 0 && (
-        <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          <div className="lg:col-span-7 bg-white border border-zinc-200 rounded-xl p-8 sm:p-12">
-            <p className="text-xs font-medium text-zinc-400">Sesión lista</p>
-            <h2
-              className="mt-3 font-serif text-3xl sm:text-4xl font-medium text-[#111111] leading-tight"
-              style={{ textWrap: 'balance' }}
-            >
-              Aún no hay fotografías reveladas en esta sesión.
-            </h2>
-            <p className="mt-4 text-sm sm:text-[15px] text-zinc-600 leading-relaxed max-w-xl">
-              Sube una fotografía en Studio para procesarla en el servidor con el revelado analógico
-              en blanco y negro. Cada imagen se valida, limpia sus metadatos EXIF y queda disponible
-              de inmediato en esta galería temporal.
-            </p>
-            <div className="mt-8">
+        <div className="mt-12 bg-white border border-zinc-200 rounded-xl p-8 sm:p-12 max-w-2xl">
+          <p className="text-xs font-medium text-zinc-400">Galería lista</p>
+          <h2
+            className="mt-3 font-serif text-3xl sm:text-4xl font-medium text-[#111111] leading-tight"
+            style={{ textWrap: 'balance' }}
+          >
+            Aún no hay fotografías publicadas en este evento.
+          </h2>
+          <p className="mt-4 text-sm sm:text-[15px] text-zinc-600 leading-relaxed">
+            {canDelete
+              ? 'Sube fotografías desde Studio para revelarlas en blanco y negro y publicarlas al instante para los invitados.'
+              : 'Las fotografías reveladas del evento aparecerán aquí en minutos. Vuelve a recargar en un momento.'}
+          </p>
+          {canDelete && (
+            <div className="mt-7">
               <button
                 type="button"
                 onClick={onOpenStudio}
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#111111] hover:bg-zinc-800 rounded-md transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C81E1E]"
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#111111] hover:bg-zinc-800 rounded-md transition-colors whitespace-nowrap cursor-pointer"
               >
                 <span>Abrir Studio</span>
                 <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
               </button>
             </div>
-          </div>
-
-          <div className="lg:col-span-5 divide-y divide-zinc-200 border-t border-b border-zinc-200">
-            {PIPELINE_STEPS.map((step) => (
-              <div key={step.index} className="py-5 first:pt-5 last:pb-5">
-                <div className="flex items-baseline gap-3">
-                  <span className="font-mono text-xs text-[#C81E1E] tabular-nums">
-                    {step.index}.
-                  </span>
-                  <h3 className="text-sm font-semibold text-[#111111]">{step.title}</h3>
-                </div>
-                <p className="mt-1.5 pl-7 text-sm text-zinc-500 leading-relaxed">
-                  {step.detail}
-                </p>
-              </div>
-            ))}
-          </div>
+          )}
         </div>
       )}
 
-      {/* Gallery Grid */}
+      {/* Gallery Grid (No photo titles/names) */}
       {images.length > 0 && (
-        <div className={`mt-10 grid ${gridClass} gap-x-8 gap-y-11`}>
+        <div className={`mt-10 grid ${gridClass} gap-x-7 gap-y-9`}>
           {images.map((img) => {
             const isFailed = failedImages[img.id];
+            const downloadHref = `/api/images/${encodeURIComponent(img.id)}/processed?download=1`;
             return (
               <article key={img.id} className="group flex flex-col">
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-zinc-950 border border-zinc-200/90">
                   {isFailed ? (
                     <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-zinc-100 text-zinc-500">
-                      <span className="font-serif text-lg text-zinc-700">{img.title}</span>
-                      <span className="text-xs mt-1">Imagen no disponible</span>
+                      <span className="text-xs">Imagen no disponible</span>
                     </div>
+                  ) : effectiveCompare && img.originalUrl ? (
+                    <BeforeAfterSlider
+                      beforeSrc={img.originalUrl}
+                      afterSrc={img.processedUrl}
+                      alt="Comparación B&N y original"
+                      darkSurface
+                    />
                   ) : (
                     <button
                       type="button"
-                      onClick={() => onOpenLightbox(img.id)}
-                      aria-label={`Inspeccionar ${img.title}`}
+                      onClick={() => onOpenLightbox(img.id, effectiveCompare)}
+                      aria-label="Inspeccionar fotografía"
                       className="block w-full h-full cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#C81E1E]"
                     >
                       <img
                         src={img.processedUrl}
-                        alt={img.title}
+                        alt="Fotografía revelada en blanco y negro"
                         loading="lazy"
                         referrerPolicy="no-referrer"
                         onError={() =>
@@ -284,57 +278,45 @@ export function GalleryView({
                     </button>
                   )}
 
-                  {/* Measured overlay scrim with quick actions on hover/focus */}
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 via-black/30 to-transparent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 flex items-end justify-end gap-2 p-3">
+                  {/* Quick actions overlay */}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 via-black/30 to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity duration-200 flex items-end justify-end gap-2 p-3">
                     <button
                       type="button"
-                      onClick={() => onOpenLightbox(img.id)}
-                      aria-label={`Ampliar ${img.title}`}
+                      onClick={() => onOpenLightbox(img.id, effectiveCompare)}
+                      aria-label="Ampliar fotografía"
                       className="pointer-events-auto inline-flex items-center justify-center w-8 h-8 rounded bg-white/95 hover:bg-white text-[#111111] transition-colors cursor-pointer"
                     >
                       <Expand className="w-3.5 h-3.5" strokeWidth={1.75} />
                     </button>
                     <a
-                      href={`${img.processedUrl}?download=1`}
-                      download={`noir-lab-${img.id.slice(0, 8)}.jpg`}
-                      aria-label={`Descargar ${img.title}`}
+                      href={downloadHref}
+                      download={`noirlab-${img.id.slice(0, 8)}.jpg`}
+                      onClick={() => onDownloadPhoto(img.id)}
+                      aria-label="Descargar fotografía"
                       className="pointer-events-auto inline-flex items-center justify-center w-8 h-8 rounded bg-white/95 hover:bg-white text-[#111111] transition-colors"
                     >
                       <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
                     </a>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(img.id)}
-                      disabled={deletingId === img.id}
-                      aria-label={`Eliminar ${img.title}`}
-                      className="pointer-events-auto inline-flex items-center justify-center w-8 h-8 rounded bg-white/95 hover:bg-red-50 text-zinc-700 hover:text-[#C81E1E] transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    </button>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(img.id)}
+                        disabled={deletingId === img.id}
+                        aria-label="Eliminar fotografía"
+                        className="pointer-events-auto inline-flex items-center justify-center w-8 h-8 rounded bg-white/95 hover:bg-red-50 text-zinc-700 hover:text-[#C81E1E] transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Clean Unboxed Monograph Caption */}
-                <div className="mt-3.5 flex items-baseline justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => onOpenLightbox(img.id)}
-                    className="font-serif text-xl font-medium text-[#111111] hover:text-[#C81E1E] transition-colors text-left truncate cursor-pointer"
-                  >
-                    {img.title}
-                  </button>
-                  <span className="text-xs text-zinc-400 font-mono tabular-nums shrink-0">
-                    {formatTime(img.createdAt)}
-                  </span>
-                </div>
-                <div className="mt-1 flex items-center gap-2 text-xs text-zinc-500 font-mono tabular-nums">
+                {/* Minimal technical metadata line (no title) */}
+                <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-zinc-400 font-mono tabular-nums">
                   <span>
-                    {img.width} × {img.height}
+                    {img.width} × {img.height} · {formatBytes(img.sizeBytes)}
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{formatBytes(img.sizeBytes)}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Contraste {img.params.contraste.toFixed(2)}</span>
+                  <span>{formatTime(img.createdAt)}</span>
                 </div>
               </article>
             );

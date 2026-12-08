@@ -19,8 +19,8 @@ export const DEFAULT_FILTER_PARAMS: FilterParams = {
   punto_negro: 0.045,
   intensidad: 0.032,
   tamano_grano: 1.15,
-  max_lado: 2048,
-  calidad_jpeg: 90,
+  max_lado: 1600,
+  calidad_jpeg: 84,
   seed: 42,
 };
 
@@ -270,12 +270,13 @@ export async function processBlackAndWhiteImage(
     .toColourspace('b-w')
     .jpeg({
       quality: params.calidad_jpeg,
-      chromaSubsampling: '4:4:4',
+      progressive: true,
+      mozjpeg: true,
       optimiseCoding: true,
     })
     .toBuffer({ resolveWithObject: true });
 
-  // Original sanitizado al mismo tamaño exacto que el resultado B&N (sin EXIF)
+  // Original sanitizado y optimizado para web al mismo tamaño exacto que el resultado B&N (sin EXIF)
   const originalBuffer = await orientedPipeline
     .clone()
     .resize({
@@ -284,7 +285,9 @@ export async function processBlackAndWhiteImage(
       fit: 'fill',
     })
     .jpeg({
-      quality: 85,
+      quality: 78,
+      progressive: true,
+      mozjpeg: true,
       optimiseCoding: true,
     })
     .toBuffer();
