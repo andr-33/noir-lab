@@ -19,6 +19,7 @@ import {
   fetchDashboardData,
   updateActiveEvent,
 } from '../services/api';
+import { PromoCardGenerator } from '../components/PromoCardGenerator';
 import type { DashboardData } from '../types/photo';
 import { formatDateTime } from '../types/photo';
 
@@ -258,6 +259,12 @@ export function DashboardView() {
               )}
             </form>
           </div>
+
+          {/* Promo Card QR Generator */}
+          <PromoCardGenerator
+            defaultUrl={qrUrl}
+            defaultCode={data.activeEvent.accessCode}
+          />
 
           {/* 2-Column Split: Photographers Management + Feedback List */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
