@@ -1,4 +1,7 @@
 import { ArrowRight, Camera, Download, QrCode, ShieldCheck } from 'lucide-react';
+import processedImg1 from '../../docs/images/processed/IMGP_1.jpg';
+import processedImg2 from '../../docs/images/processed/IMGP_2.jpg';
+import processedImg3 from '../../docs/images/processed/IMGP_3.jpg';
 import type { AuthUser } from '../types/photo';
 
 interface HomeViewProps {
@@ -58,7 +61,38 @@ export function HomeView({
   return (
     <div className="max-w-[1360px] mx-auto px-6 sm:px-8">
       {/* Hero Section */}
-      <section className="py-16 sm:py-24 border-b border-zinc-200 grid grid-cols-1 lg:grid-cols-12 gap-12 items-end">
+      <section className="relative isolate overflow-hidden py-16 sm:py-24 border-b border-zinc-200 grid grid-cols-1 lg:grid-cols-12 gap-12 items-end">
+        {/* Decorative background photo collage */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute -z-10 right-0 sm:right-4 lg:right-52 top-4 sm:top-6 lg:top-8 w-56 h-56 sm:w-72 sm:h-72 lg:w-[340px] lg:h-[320px] opacity-25 sm:opacity-40 lg:opacity-75"
+        >
+          {/* Back left card */}
+          <div className="absolute left-0 bottom-2 w-[56%] aspect-[3/4] -rotate-8 rounded-2xl overflow-hidden shadow-lg ring-1 ring-black/10 bg-zinc-900">
+            <img
+              src={processedImg3}
+              alt=""
+              className="w-full h-full object-cover object-center"
+            />
+          </div>
+          {/* Back right card */}
+          <div className="absolute right-0 top-8 w-[52%] aspect-[3/4] rotate-6 rounded-2xl overflow-hidden shadow-lg ring-1 ring-black/10 bg-zinc-900">
+            <img
+              src={processedImg2}
+              alt=""
+              className="w-full h-full object-cover object-center"
+            />
+          </div>
+          {/* Front center card */}
+          <div className="absolute left-1/2 -translate-x-1/2 top-0 w-[62%] aspect-[3/4] -rotate-6 rounded-2xl overflow-hidden shadow-2xl ring-1 ring-black/15 bg-zinc-900">
+            <img
+              src={processedImg1}
+              alt=""
+              className="w-full h-full object-cover object-center"
+            />
+          </div>
+        </div>
+
         <div className="lg:col-span-8">
           <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#C81E1E]">
             Fotografía de eventos con look analógico
