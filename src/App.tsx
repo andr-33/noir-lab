@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DashboardView } from './components/DashboardView';
+import { DashboardView } from './views/DashboardView';
 import { EventCodeModal } from './components/EventCodeModal';
 import { FeedbackModal } from './components/FeedbackModal';
-import { GalleryView } from './components/GalleryView';
-import { HomeView } from './components/HomeView';
+import { GalleryView } from './views/GalleryView';
+import { HomeView } from './views/HomeView';
 import { LightboxModal } from './components/LightboxModal';
 import { LoginModal } from './components/LoginModal';
 import { Navbar } from './components/Navbar';
 import { PrivacyModal } from './components/PrivacyModal';
-import { StudioView } from './components/StudioView';
+import { StudioView } from './views/StudioView';
 import {
   deleteGalleryImage,
   fetchCurrentUser,

@@ -24,7 +24,7 @@ import {
   formatBytes,
 } from '../types/photo';
 import type { FilterParams, FilterPreset, GalleryImage } from '../types/photo';
-import { BeforeAfterSlider } from './BeforeAfterSlider';
+import { BeforeAfterSlider } from '../components/BeforeAfterSlider';
 
 interface StudioViewProps {
   onImageProcessed: (image: GalleryImage) => void;

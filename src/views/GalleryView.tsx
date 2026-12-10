@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import type { GalleryImage } from '../types/photo';
 import { formatBytes, formatTime } from '../types/photo';
-import { BeforeAfterSlider } from './BeforeAfterSlider';
+import { BeforeAfterSlider } from '../components/BeforeAfterSlider';
 
 interface GalleryViewProps {
   eventName: string;
