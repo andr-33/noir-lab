@@ -207,7 +207,7 @@ export function StudioView({
   return (
     <section className="max-w-[1360px] mx-auto px-6 sm:px-8 py-10 sm:py-14">
       {/* Studio Heading */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 border-b border-zinc-200">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4">
         <div className="max-w-2xl">
           <h1
             className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#111111]"
@@ -215,30 +215,7 @@ export function StudioView({
           >
             Studio de revelado
           </h1>
-          <p className="mt-2 text-sm text-zinc-500">
-            Revela y publica fotografías del evento activo en blanco y negro optimizadas para
-            descarga móvil.
-          </p>
         </div>
-
-        {selectedFile && (
-          <div className="flex items-center gap-4 shrink-0">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="text-xs font-medium text-zinc-600 hover:text-[#111111] transition-colors whitespace-nowrap cursor-pointer"
-            >
-              Cambiar imagen
-            </button>
-            <button
-              type="button"
-              onClick={handleResetWorkspace}
-              className="text-xs font-medium text-zinc-400 hover:text-[#C81E1E] transition-colors whitespace-nowrap cursor-pointer"
-            >
-              Limpiar lienzo
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Hidden File Input */}
@@ -251,8 +228,27 @@ export function StudioView({
         aria-label="Seleccionar imagen para revelar"
       />
 
+      {selectedFile && (
+          <div className="flex items-center gap-4 shrink-0">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="text-xs font-medium text-zinc-600 hover:text-[#111111] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              Cambiar imagen
+            </button>
+            <button
+              type="button"
+              onClick={handleResetWorkspace}
+              className="text-xs font-medium text-zinc-600 hover:text-[#C81E1E] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              Limpiar
+            </button>
+          </div>
+        )}
+
       {/* Main 2-Column Darkroom Split */}
-      <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+      <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
         {/* Left Canvas: Dropzone / Preview / Interactive Result */}
         <div className="lg:col-span-8 flex flex-col">
           {!selectedFile ? (
@@ -283,13 +279,8 @@ export function StudioView({
               <h2 className="mt-5 font-serif text-2xl sm:text-3xl font-medium text-[#111111]">
                 Arrastra tu fotografía aquí
               </h2>
-              <p className="mt-2 text-sm text-zinc-500 max-w-md">
-                El servidor optimiza la imagen para web, elimina metadatos EXIF y la publica en la
-                galería del evento activo.
-              </p>
-
               <span className="mt-6 px-4 py-2 text-xs font-medium text-white bg-[#111111] rounded-md">
-                Seleccionar archivo
+                Seleccionar imagen
               </span>
 
               <div className="mt-6 flex items-center gap-2 text-xs text-zinc-400 font-mono">
@@ -304,15 +295,6 @@ export function StudioView({
               <div className="px-5 py-3.5 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex items-center gap-2 text-xs text-zinc-500 font-mono tabular-nums">
                   <span>{formatBytes(selectedFile.size)}</span>
-                  {processedImage && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        Salida web {processedImage.width} × {processedImage.height} px (
-                        {formatBytes(processedImage.sizeBytes)})
-                      </span>
-                    </>
-                  )}
                 </div>
 
                 {processedImage && processedImage.originalUrl && (
@@ -661,9 +643,6 @@ export function StudioView({
                 <span>Revelar y publicar en galería</span>
               )}
             </button>
-            <p className="text-[11px] text-zinc-400 text-center">
-              Optimizado para web · Sin EXIF · Publicación inmediata
-            </p>
           </div>
         </aside>
       </div>
