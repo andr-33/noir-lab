@@ -1,4 +1,24 @@
-export type ActiveView = 'gallery' | 'studio';
+export type ActiveView = 'home' | 'gallery' | 'studio' | 'dashboard';
+
+export type UserRole = 'admin' | 'photographer';
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface StaffProfile extends AuthUser {
+  createdAt: string;
+}
+
+export interface ActiveEvent {
+  id: number;
+  name: string;
+  accessCode: string;
+  updatedAt: string;
+}
 
 export interface FilterParams {
   lift: number;
@@ -19,8 +39,8 @@ export const DEFAULT_FILTER_PARAMS: FilterParams = {
   punto_negro: 0.045,
   intensidad: 0.032,
   tamano_grano: 1.15,
-  max_lado: 2048,
-  calidad_jpeg: 90,
+  max_lado: 1600,
+  calidad_jpeg: 84,
   seed: 42,
 };
 
@@ -28,6 +48,7 @@ export interface FilterPreset {
   id: string;
   label: string;
   params: FilterParams;
+  isCustom?: boolean;
 }
 
 export const FILTER_PRESETS: FilterPreset[] = [
@@ -66,21 +87,37 @@ export const FILTER_PRESETS: FilterPreset[] = [
 
 export interface GalleryImage {
   id: string;
-  title: string;
   width: number;
   height: number;
   sizeBytes: number;
   createdAt: string;
   params: FilterParams;
   processedUrl: string;
-  originalUrl: string;
+  originalUrl?: string;
+  downloads: number;
 }
 
-export interface StorageStats {
-  count: number;
-  maxItems: number;
-  usedBytes: number;
-  maxBytes: number;
+export interface FeedbackItem {
+  id: string;
+  photoId: string | null;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface DashboardMetrics {
+  uploadedPhotos: number;
+  totalDownloads: number;
+  totalViews: number;
+  uniqueViews: number;
+}
+
+export interface DashboardData {
+  metrics: DashboardMetrics;
+  feedback: FeedbackItem[];
+  photographers: StaffProfile[];
+  activeEvent: ActiveEvent;
+  storageMode: 'supabase' | 'local';
 }
 
 export function formatBytes(bytes: number): string {
@@ -92,6 +129,19 @@ export function formatBytes(bytes: number): string {
 export function formatTime(iso: string): string {
   try {
     return new Intl.DateTimeFormat('es-ES', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return '';
+  }
+}
+
+export function formatDateTime(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('es-ES', {
+      day: '2-digit',
+      month: 'short',
       hour: '2-digit',
       minute: '2-digit',
     }).format(new Date(iso));
