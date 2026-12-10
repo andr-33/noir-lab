@@ -15,19 +15,35 @@ const STEPS = [
     index: '01',
     icon: QrCode,
     title: 'Escanea el QR del evento',
-    detail: 'Sin crear cuentas ni dejar tu correo. Ingresa directo con el código numérico del evento.',
+    detail: 'Sin cuentas ni correo. Si no encuentras el QR, escribe el código del evento y entras igual.',
   },
   {
     index: '02',
     icon: Camera,
-    title: 'Revelado analógico en minutos',
-    detail: 'Cada captura pasa por nuestro laboratorio B&N para entregarte un retrato editorial, no una foto comprimida.',
+    title: 'Revelado analógico',
+    detail:
+      'Tu momento queda capturado con un estilo de película: contraste, sombras y grano.',
   },
   {
     index: '03',
     icon: Download,
-    title: 'Encuentra y descarga al instante',
-    detail: 'Guarda tu recuerdo en alta calidad directamente en tu teléfono antes de que termine la noche.',
+    title: 'Encuentra tu foto y descárgala',
+    detail: 'Guárdala en tu móvil y compártela donde quieras, sin esperar a que acabe la noche.',
+  },
+];
+
+const FAQS = [
+  {
+    question: '¿Cómo recibo la foto?',
+    answer: 'Recibes la foto ya revelada por el fotógrafo, lista para compartir.',
+  },
+  {
+    question: '¿Tengo que registrarme o pagar algo?',
+    answer: 'No. Entras con el QR o el código del evento y descargas tu foto gratis, sin cuentas ni registros.',
+  },
+  {
+    question: '¿Qué hago si no encuentro el QR en el local?',
+    answer: 'Pulsa en «Ver galería del evento» y escribe el código numérico del evento para entrar.',
   },
 ];
 
@@ -45,18 +61,17 @@ export function HomeView({
       <section className="py-16 sm:py-24 border-b border-zinc-200 grid grid-cols-1 lg:grid-cols-12 gap-12 items-end">
         <div className="lg:col-span-8">
           <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#C81E1E]">
-            Fotografía de eventos en blanco y negro
+            Fotografía de eventos con look analógico
           </p>
           <h1
             className="mt-4 font-serif text-4xl sm:text-6xl font-medium text-[#111111] leading-[1.06] tracking-tight"
             style={{ textWrap: 'balance' }}
           >
-            Tus fotos de la noche no deberían perderse en redes sociales.
+            Tu foto de la noche, en tu móvil antes de que acabe la fiesta.
           </h1>
           <p className="mt-6 text-base sm:text-lg text-zinc-600 leading-relaxed max-w-2xl">
-            En clubes y fiestas, las mejores fotos suelen quedar enterradas en álbumes que nadie
-            vuelve a encontrar. Noir Lab convierte cada captura en un recuerdo revelado
-            profesionalmente en blanco y negro, disponible en minutos desde un código QR.
+            Un fotógrafo retrata la fiesta y revela cada foto. Escanea el QR,
+            encuentra la tuya y descárgala gratis en cuestión de minutos, sin cuentas ni registros.
           </p>
 
           <div className="mt-10 flex flex-wrap items-center gap-3.5">
@@ -98,6 +113,16 @@ export function HomeView({
               </button>
             )}
           </div>
+
+          <p className="mt-4 text-xs text-zinc-500">
+            <button
+              type="button"
+              onClick={onOpenGallery}
+              className="underline underline-offset-4 hover:text-[#111111] transition-colors cursor-pointer"
+            >
+              ¿No tienes el QR? Escribe el código del evento
+            </button>
+          </p>
         </div>
 
         {/* Problem -> Solution Editorial Card */}
@@ -107,8 +132,8 @@ export function HomeView({
               El problema
             </span>
             <p className="mt-2 text-sm text-zinc-600 leading-relaxed">
-              Fotos tomadas en eventos que tardan días en publicarse, pierden calidad en redes y
-              desaparecen entre cientos de historias.
+              Muchas discotecas tienen fotógrafo, pero las fotos se quedan ellos. Se publican
+              días después en sus redes, y conseguir la tuya es un c*ñazo.
             </p>
           </div>
           <div className="border-t border-zinc-100 pt-5">
@@ -116,8 +141,8 @@ export function HomeView({
               La solución
             </span>
             <p className="mt-2 text-sm text-[#111111] leading-relaxed font-medium">
-              Revelado analógico B&amp;N optimizado para web, listo para descargar en tu móvil en
-              minutos y sin registrarte.
+              Un fotógrafo retrata la noche y las fotos llegan directas a ti: reveladas
+              en blanco y negro, gratis y en cuestión de minutos.
             </p>
           </div>
         </div>
@@ -145,6 +170,44 @@ export function HomeView({
             </div>
           );
         })}
+      </section>
+
+      {/* Closing CTA Section */}
+      <section className="py-12 border-t border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div>
+          <h2 className="font-serif text-2xl sm:text-3xl font-medium text-[#111111] tracking-tight">
+            Esta noche, sal bien en la foto.
+          </h2>
+          <p className="mt-2 font-mono text-xs text-zinc-500">
+            Gratis · Sin registro · Fotos de fotógrafo, reveladas en B&amp;N
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenGallery}
+          className="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium text-white bg-[#111111] hover:bg-zinc-800 active:scale-[0.99] rounded-md transition-all cursor-pointer self-start sm:self-auto shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C81E1E]"
+        >
+          <span>Ver galería del evento</span>
+          <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+        </button>
+      </section>
+
+      {/* Simple FAQ Section */}
+      <section className="py-12 border-t border-zinc-200">
+        <p className="font-mono text-xs uppercase tracking-[0.18em] text-zinc-400">
+          Preguntas frecuentes
+        </p>
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+          {FAQS.map((item) => (
+            <div
+              key={item.question}
+              className="bg-white border border-zinc-200 rounded-xl p-6"
+            >
+              <h3 className="text-sm font-semibold text-[#111111]">{item.question}</h3>
+              <p className="mt-2 text-sm text-zinc-600 leading-relaxed">{item.answer}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* Privacy Reassurance Strip */}
