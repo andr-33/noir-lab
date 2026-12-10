@@ -3,31 +3,39 @@ import type { ChangeEvent, DragEvent } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  BookmarkPlus,
   Columns2,
   Download,
   Image as ImageIcon,
   Loader2,
   RotateCcw,
+  Trash2,
   Upload,
 } from 'lucide-react';
-import { uploadAndProcessImage } from '../services/api';
+import {
+  createCustomPreset,
+  deleteCustomPreset,
+  fetchCustomPresets,
+  uploadAndProcessImage,
+} from '../services/api';
 import {
   DEFAULT_FILTER_PARAMS,
   FILTER_PRESETS,
   formatBytes,
 } from '../types/photo';
-import type { FilterParams, GalleryImage, StorageStats } from '../types/photo';
-import { BeforeAfterSlider } from './BeforeAfterSlider';
+import type { FilterParams, FilterPreset, GalleryImage } from '../types/photo';
+import { BeforeAfterSlider } from '../components/BeforeAfterSlider';
 
 interface StudioViewProps {
-  onImageProcessed: (image: GalleryImage, storage: StorageStats) => void;
+  onImageProcessed: (image: GalleryImage) => void;
   onGoToGallery: () => void;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
 }
 
 const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_CLIENT_BYTES = 15 * 1024 * 1024;
-const MAX_SIDE_OPTIONS = [1024, 1600, 2048, 3072];
+const MAX_SIDE_OPTIONS = [1024, 1600, 2048];
+const MAX_CUSTOM_PRESETS = 3;
 
 export function StudioView({
   onImageProcessed,
@@ -36,9 +44,14 @@ export function StudioView({
 }: StudioViewProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [title, setTitle] = useState('');
   const [params, setParams] = useState<FilterParams>({ ...DEFAULT_FILTER_PARAMS });
   const [activePreset, setActivePreset] = useState<string>('club');
+  const [customPresets, setCustomPresets] = useState<FilterPreset[]>([]);
+  const [showPresetForm, setShowPresetForm] = useState(false);
+  const [newPresetName, setNewPresetName] = useState('');
+  const [savingPreset, setSavingPreset] = useState(false);
+  const [presetError, setPresetError] = useState<string | null>(null);
+
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +60,16 @@ export function StudioView({
   const previewUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
+    let mounted = true;
+    void fetchCustomPresets()
+      .then((res) => {
+        if (mounted) setCustomPresets(res.presets);
+      })
+      .catch(() => {
+        // Ignore initial preset fetch error
+      });
     return () => {
+      mounted = false;
       if (previewUrlRef.current) {
         URL.revokeObjectURL(previewUrlRef.current);
       }
@@ -77,7 +99,6 @@ export function StudioView({
     setSelectedFile(file);
     setPreviewUrl(nextUrl);
     setProcessedImage(null);
-    setTitle(file.name.replace(/\.[^.]+$/, ''));
   };
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -106,11 +127,9 @@ export function StudioView({
     setParams((prev) => ({ ...prev, [key]: value }));
   };
 
-  const applyPreset = (presetId: string) => {
-    const found = FILTER_PRESETS.find((p) => p.id === presetId);
-    if (!found) return;
-    setActivePreset(found.id);
-    setParams({ ...found.params });
+  const applyPreset = (preset: FilterPreset) => {
+    setActivePreset(preset.id);
+    setParams({ ...preset.params });
   };
 
   const handleResetParams = () => {
@@ -126,8 +145,45 @@ export function StudioView({
     setSelectedFile(null);
     setPreviewUrl(null);
     setProcessedImage(null);
-    setTitle('');
     setError(null);
+  };
+
+  const handleSaveCustomPreset = async () => {
+    const clean = newPresetName.trim();
+    if (!clean) {
+      setPresetError('Escribe un nombre para el preset.');
+      return;
+    }
+    setSavingPreset(true);
+    setPresetError(null);
+    try {
+      const created = await createCustomPreset(clean, params);
+      setCustomPresets((prev) => [...prev, created]);
+      setActivePreset(created.id);
+      setNewPresetName('');
+      setShowPresetForm(false);
+    } catch (err) {
+      setPresetError(
+        err instanceof Error ? err.message : 'No se pudo guardar el preset.',
+      );
+    } finally {
+      setSavingPreset(false);
+    }
+  };
+
+  const handleDeleteCustomPreset = async (id: string) => {
+    setPresetError(null);
+    try {
+      await deleteCustomPreset(id);
+      setCustomPresets((prev) => prev.filter((p) => p.id !== id));
+      if (activePreset === id) {
+        setActivePreset('custom');
+      }
+    } catch (err) {
+      setPresetError(
+        err instanceof Error ? err.message : 'No se pudo eliminar el preset.',
+      );
+    }
   };
 
   const handleProcess = async () => {
@@ -135,10 +191,10 @@ export function StudioView({
     setIsProcessing(true);
     setError(null);
     try {
-      const result = await uploadAndProcessImage(selectedFile, params, title);
+      const result = await uploadAndProcessImage(selectedFile, params);
       setProcessedImage(result.image);
       setViewMode('compare');
-      onImageProcessed(result.image, result.storage);
+      onImageProcessed(result.image);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Ocurrió un error al revelar la fotografía.';
@@ -149,9 +205,9 @@ export function StudioView({
   };
 
   return (
-    <section className="max-w-[1360px] mx-auto px-6 sm:px-8 py-12 sm:py-16">
+    <section className="max-w-[1360px] mx-auto px-6 sm:px-8 py-10 sm:py-14">
       {/* Studio Heading */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 border-b border-zinc-200">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4">
         <div className="max-w-2xl">
           <h1
             className="text-3xl sm:text-4xl font-semibold tracking-tight text-[#111111]"
@@ -159,13 +215,20 @@ export function StudioView({
           >
             Studio de revelado
           </h1>
-          <p className="mt-2.5 text-sm text-zinc-500">
-            Carga una fotografía para aplicar recuperación de sombras, mezcla B&amp;N para piel,
-            curva de película y grano analógico en el servidor.
-          </p>
         </div>
+      </div>
 
-        {selectedFile && (
+      {/* Hidden File Input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={handleInputChange}
+        className="sr-only"
+        aria-label="Seleccionar imagen para revelar"
+      />
+
+      {selectedFile && (
           <div className="flex items-center gap-4 shrink-0">
             <button
               type="button"
@@ -177,26 +240,15 @@ export function StudioView({
             <button
               type="button"
               onClick={handleResetWorkspace}
-              className="text-xs font-medium text-zinc-400 hover:text-[#C81E1E] transition-colors whitespace-nowrap cursor-pointer"
+              className="text-xs font-medium text-zinc-600 hover:text-[#C81E1E] transition-colors whitespace-nowrap cursor-pointer"
             >
-              Limpiar lienzo
+              Limpiar
             </button>
           </div>
         )}
-      </div>
-
-      {/* Hidden File Input shared with Navbar CTA */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        onChange={handleInputChange}
-        className="sr-only"
-        aria-label="Seleccionar imagen para revelar"
-      />
 
       {/* Main 2-Column Darkroom Split */}
-      <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+      <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
         {/* Left Canvas: Dropzone / Preview / Interactive Result */}
         <div className="lg:col-span-8 flex flex-col">
           {!selectedFile ? (
@@ -227,13 +279,8 @@ export function StudioView({
               <h2 className="mt-5 font-serif text-2xl sm:text-3xl font-medium text-[#111111]">
                 Arrastra tu fotografía aquí
               </h2>
-              <p className="mt-2 text-sm text-zinc-500 max-w-md">
-                O selecciona un archivo desde tu dispositivo. El servidor verifica el formato real y
-                elimina los metadatos EXIF automáticamente.
-              </p>
-
               <span className="mt-6 px-4 py-2 text-xs font-medium text-white bg-[#111111] rounded-md">
-                Seleccionar archivo
+                Seleccionar imagen
               </span>
 
               <div className="mt-6 flex items-center gap-2 text-xs text-zinc-400 font-mono">
@@ -247,23 +294,10 @@ export function StudioView({
               {/* Canvas Top Bar */}
               <div className="px-5 py-3.5 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex items-center gap-2 text-xs text-zinc-500 font-mono tabular-nums">
-                  <span className="text-[#111111] font-sans font-medium truncate max-w-[220px]">
-                    {selectedFile.name}
-                  </span>
-                  <span aria-hidden="true">·</span>
                   <span>{formatBytes(selectedFile.size)}</span>
-                  {processedImage && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        Salida {processedImage.width} × {processedImage.height} px (
-                        {formatBytes(processedImage.sizeBytes)})
-                      </span>
-                    </>
-                  )}
                 </div>
 
-                {processedImage && (
+                {processedImage && processedImage.originalUrl && (
                   <div className="inline-flex items-center gap-0.5 p-0.5 bg-zinc-100 border border-zinc-200 rounded-md">
                     <button
                       type="button"
@@ -296,16 +330,17 @@ export function StudioView({
               {/* Photo Stage */}
               <div className="relative flex-1 min-h-[400px] sm:min-h-[480px] bg-zinc-950 flex items-center justify-center overflow-hidden">
                 {processedImage ? (
-                  viewMode === 'compare' ? (
+                  viewMode === 'compare' && processedImage.originalUrl ? (
                     <BeforeAfterSlider
                       beforeSrc={processedImage.originalUrl}
                       afterSrc={processedImage.processedUrl}
-                      alt={processedImage.title}
+                      alt="Comparación de revelado B&N"
+                      darkSurface
                     />
                   ) : (
                     <img
                       src={processedImage.processedUrl}
-                      alt={processedImage.title}
+                      alt="Fotografía revelada en blanco y negro"
                       referrerPolicy="no-referrer"
                       className="max-w-full max-h-[540px] object-contain"
                     />
@@ -323,7 +358,7 @@ export function StudioView({
                 {isProcessing && (
                   <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3 text-white">
                     <Loader2 className="w-6 h-6 animate-spin" strokeWidth={1.75} />
-                    <span className="text-sm font-medium">Revelando negativo digital...</span>
+                    <span className="text-sm font-medium">Revelando y optimizando...</span>
                   </div>
                 )}
               </div>
@@ -332,12 +367,12 @@ export function StudioView({
               {processedImage && (
                 <div className="px-5 py-4 border-t border-zinc-200 bg-[#FAFAFA] flex flex-wrap items-center justify-between gap-4">
                   <p className="text-xs text-zinc-600">
-                    Fotografía revelada y guardada en la galería temporal.
+                    Fotografía publicada en la galería del evento activo.
                   </p>
                   <div className="flex items-center gap-3">
                     <a
-                      href={`${processedImage.processedUrl}?download=1`}
-                      download={`noir-lab-${processedImage.id.slice(0, 8)}.jpg`}
+                      href={`/api/images/${encodeURIComponent(processedImage.id)}/processed?download=1`}
+                      download={`noirlab-${processedImage.id.slice(0, 8)}.jpg`}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#111111] bg-white border border-zinc-200 hover:border-zinc-300 rounded-md transition-colors whitespace-nowrap"
                     >
                       <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -368,29 +403,10 @@ export function StudioView({
           )}
         </div>
 
-        {/* Right Panel: Darkroom Filter Parameters */}
+        {/* Right Panel: Darkroom Filter Parameters (No title input) */}
         <aside className="lg:col-span-4 bg-white border border-zinc-200 rounded-xl p-6 flex flex-col justify-between gap-6">
           <div className="space-y-6">
-            {/* Title Input */}
-            <div>
-              <label
-                htmlFor="photo-title"
-                className="block text-xs font-medium text-zinc-600 mb-2"
-              >
-                Título de la fotografía
-              </label>
-              <input
-                id="photo-title"
-                type="text"
-                maxLength={80}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ej. Retrato en barra"
-                className="w-full px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-zinc-400 bg-[#FAFAFA] border border-zinc-200 rounded-md focus:outline-none focus:border-[#111111] transition-colors"
-              />
-            </div>
-
-            {/* Presets */}
+            {/* Built-in Presets (3 existing) */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-medium text-zinc-600">Perfil de revelado</span>
@@ -408,7 +424,7 @@ export function StudioView({
                   <button
                     key={preset.id}
                     type="button"
-                    onClick={() => applyPreset(preset.id)}
+                    onClick={() => applyPreset(preset)}
                     className={`px-2 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap truncate cursor-pointer ${
                       activePreset === preset.id
                         ? 'bg-white text-[#111111] shadow-xs'
@@ -419,9 +435,100 @@ export function StudioView({
                   </button>
                 ))}
               </div>
+
+              {/* Custom Presets (max 3) */}
+              <div className="mt-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-zinc-500">
+                    Mis presets ({customPresets.length}/{MAX_CUSTOM_PRESETS})
+                  </span>
+                  {customPresets.length < MAX_CUSTOM_PRESETS && !showPresetForm && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPresetForm(true);
+                        setPresetError(null);
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#111111] hover:text-[#C81E1E] transition-colors cursor-pointer"
+                    >
+                      <BookmarkPlus className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      <span>Guardar actual</span>
+                    </button>
+                  )}
+                </div>
+
+                {showPresetForm && (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      maxLength={32}
+                      value={newPresetName}
+                      onChange={(e) => setNewPresetName(e.target.value)}
+                      placeholder="Nombre del preset..."
+                      className="flex-1 min-w-0 px-2.5 py-1.5 text-xs text-[#111111] bg-[#FAFAFA] border border-zinc-300 rounded focus:outline-none focus:border-[#111111]"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingPreset}
+                      onClick={handleSaveCustomPreset}
+                      className="px-2.5 py-1.5 text-xs font-medium text-white bg-[#111111] hover:bg-zinc-800 rounded cursor-pointer disabled:opacity-50"
+                    >
+                      {savingPreset ? '...' : 'Guardar'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPresetForm(false);
+                        setNewPresetName('');
+                        setPresetError(null);
+                      }}
+                      className="px-2 py-1.5 text-xs text-zinc-500 hover:text-[#111111] cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                )}
+
+                {presetError && <p className="text-[11px] text-red-600">{presetError}</p>}
+
+                {customPresets.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {customPresets.map((preset) => (
+                      <div
+                        key={preset.id}
+                        className={`inline-flex items-center rounded border text-xs transition-colors ${
+                          activePreset === preset.id
+                            ? 'bg-[#111111] text-white border-[#111111]'
+                            : 'bg-[#FAFAFA] text-zinc-700 border-zinc-200 hover:border-zinc-300'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => applyPreset(preset)}
+                          className="px-2.5 py-1 font-medium cursor-pointer max-w-[140px] truncate"
+                        >
+                          {preset.label}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteCustomPreset(preset.id)}
+                          aria-label={`Eliminar preset ${preset.label}`}
+                          className={`pr-2 pl-1 py-1 cursor-pointer ${
+                            activePreset === preset.id
+                              ? 'text-zinc-300 hover:text-white'
+                              : 'text-zinc-400 hover:text-[#C81E1E]'
+                          }`}
+                        >
+                          <Trash2 className="w-3 h-3" strokeWidth={1.75} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Sliders matching the exact Python pipeline parameters */}
+            {/* Sliders */}
             <div className="space-y-4 pt-2 border-t border-zinc-100">
               <SliderControl
                 id="lift"
@@ -490,15 +597,15 @@ export function StudioView({
               />
             </div>
 
-            {/* Max Side Resolution Selector */}
+            {/* Max Side Resolution Selector (Web Optimized) */}
             <div className="pt-2 border-t border-zinc-100">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-zinc-600">Lado máximo de salida</span>
+                <span className="text-xs font-medium text-zinc-600">Lado máximo web</span>
                 <span className="text-xs font-mono text-zinc-400 tabular-nums">
                   JPEG {params.calidad_jpeg}%
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-1.5 p-1 bg-zinc-100 rounded-md border border-zinc-200/70">
+              <div className="grid grid-cols-3 gap-1.5 p-1 bg-zinc-100 rounded-md border border-zinc-200/70">
                 {MAX_SIDE_OPTIONS.map((size) => (
                   <button
                     key={size}
@@ -510,7 +617,7 @@ export function StudioView({
                         : 'text-zinc-600 hover:text-[#111111]'
                     }`}
                   >
-                    {size}
+                    {size}px
                   </button>
                 ))}
               </div>
@@ -533,12 +640,9 @@ export function StudioView({
               ) : processedImage ? (
                 <span>Volver a revelar con estos ajustes</span>
               ) : (
-                <span>Revelar y guardar en galería</span>
+                <span>Revelar y publicar en galería</span>
               )}
             </button>
-            <p className="text-[11px] text-zinc-400 text-center">
-              Mezcla de piel 0.34 R · 0.46 G · 0.20 B · Submuestreo 4:4:4
-            </p>
           </div>
         </aside>
       </div>
